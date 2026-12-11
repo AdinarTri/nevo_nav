@@ -1,0 +1,150 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro"
+       name="hospital_robot">
+
+  <!-- Semua ukuran dalam meter dan massa dalam kilogram. -->
+  <xacro:property name="body_length" value="0.45"/>
+  <xacro:property name="body_width" value="0.34"/>
+  <xacro:property name="body_height" value="0.18"/>
+  <xacro:property name="wheel_radius" value="0.075"/>
+  <xacro:property name="wheel_width" value="0.04"/>
+  <xacro:property name="wheel_track" value="0.40"/>
+
+  <material name="white">
+    <color rgba="0.85 0.88 0.92 1"/>
+  </material>
+  <material name="blue">
+    <color rgba="0.10 0.35 0.70 1"/>
+  </material>
+  <material name="black">
+    <color rgba="0.08 0.08 0.08 1"/>
+  </material>
+
+  <!-- Komponen berbentuk kotak dengan inersia sesuai geometrinya. -->
+  <xacro:macro name="box_link"
+               params="name parent xyz sx sy sz mass color">
+    <link name="${name}">
+      <visual>
+        <geometry><box size="${sx} ${sy} ${sz}"/></geometry>
+        <material name="${color}"/>
+      </visual>
+      <collision>
+        <geometry><box size="${sx} ${sy} ${sz}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${mass}"/>
+        <inertia
+          ixx="${mass*(sy*sy+sz*sz)/12}"
+          ixy="0" ixz="0"
+          iyy="${mass*(sx*sx+sz*sz)/12}"
+          iyz="0"
+          izz="${mass*(sx*sx+sy*sy)/12}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+      <origin xyz="${xyz}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Titik acuan pada permukaan lantai. -->
+  <link name="base_footprint"/>
+
+  <xacro:box_link name="base_link" parent="base_footprint"
+    xyz="0 0 0.19"
+    sx="${body_length}" sy="${body_width}" sz="${body_height}"
+    mass="8.0" color="white"/>
+
+  <!-- Sumbu X ke depan, Y ke kiri, Z ke atas. -->
+  <xacro:macro name="drive_wheel" params="side sign">
+    <link name="${side}_wheel_link">
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+        <material name="black"/>
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+      <inertial>
+        <mass value="0.5"/>
+        <inertia
+          ixx="${0.5*(3*wheel_radius*wheel_radius+wheel_width*wheel_width)/12}"
+          ixy="0" ixz="0"
+          iyy="${0.5*wheel_radius*wheel_radius/2}"
+          iyz="0"
+          izz="${0.5*(3*wheel_radius*wheel_radius+wheel_width*wheel_width)/12}"/>
+      </inertial>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="-0.10 ${sign*wheel_track/2} ${wheel_radius-0.19}"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:drive_wheel side="left" sign="1"/>
+  <xacro:drive_wheel side="right" sign="-1"/>
+
+  <!-- Penyederhanaan caster; pengaturan kontak dilakukan di Gazebo. -->
+  <link name="caster_link">
+    <visual>
+      <geometry><sphere radius="0.035"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="0.035"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="0.000049" ixy="0" ixz="0"
+               iyy="0.000049" iyz="0" izz="0.000049"/>
+    </inertial>
+  </link>
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_link"/>
+    <origin xyz="0.17 0 -0.155"/>
+  </joint>
+
+  <xacro:box_link name="tray_support_link" parent="base_link"
+    xyz="0 0 0.24"
+    sx="0.06" sy="0.06" sz="0.30"
+    mass="0.5" color="blue"/>
+
+  <xacro:box_link name="tray_link" parent="base_link"
+    xyz="0 0 0.40"
+    sx="0.40" sy="0.30" sz="0.02"
+    mass="0.8" color="blue"/>
+
+  <xacro:box_link name="camera_link" parent="base_link"
+    xyz="0.24 0 0.04"
+    sx="0.03" sy="0.07" sz="0.03"
+    mass="0.1" color="black"/>
+
+  <!-- Konvensi optical frame: Z ke depan, X ke kanan, Y ke bawah. -->
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <xacro:box_link name="lidar_link" parent="base_link"
+    xyz="0.14 0 0.13"
+    sx="0.07" sy="0.07" sz="0.06"
+    mass="0.15" color="black"/>
+
+  <xacro:box_link name="imu_link" parent="base_link"
+    xyz="0 0 0"
+    sx="0.02" sy="0.02" sz="0.01"
+    mass="0.01" color="blue"/>
+
+</robot>
